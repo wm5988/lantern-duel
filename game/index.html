@@ -1,54 +1,695 @@
-<!doctype html><meta charset=utf-8><title>LANTERN DUEL — 120 Cards · 6 Houses · 24 Champions · 8 Arenas · 5 Modes</title>
-<style>body{margin:0;font-family:Georgia,serif;background:radial-gradient(circle at 50% 20%,#3b1d5e,#120826 70%);color:#ffe9b8;text-align:center;min-height:100vh}h1{font-size:44px;letter-spacing:3px;margin:14px}.sub{color:#ffd27a}.row{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin:12px}.card{width:118px;height:168px;border-radius:12px;background:linear-gradient(160deg,#fff3d6,#e8b96a);color:#2a1440;padding:8px;box-shadow:0 8px 20px #0008;cursor:pointer;border:3px solid #8a5a12}.card b{font-size:15px;display:block;line-height:1.15}.card:hover{transform:translateY(-6px)}.card.dim{opacity:.45}.cost{float:left;background:#7b1e3b;color:#fff;border-radius:50%;width:28px;height:28px;line-height:28px}.atk{font-size:30px}.hp{color:#b00;font-weight:bold}button{background:#ffb52e;border:0;padding:12px 26px;font-size:18px;border-radius:10px;cursor:pointer;margin:4px}.bar{font-size:22px;margin:8px}.opp .card{background:linear-gradient(160deg,#d6e6ff,#7aa2e8);cursor:default}.grid{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;max-width:1000px;margin:auto}.chip{background:#2a1440;border:1px solid #ffb52e;color:#ffe9b8;padding:8px 12px;border-radius:20px;cursor:pointer}.chip.sel{background:#ffb52e;color:#2a1440}</style>
-<h1>🏮 LANTERN DUEL</h1><div class=sub>120 cards · 6 houses · 24 champions · 8 arenas · 5 modes</div>
-<div id=title><p>Light your house lantern. Out-duel the Night Keeper: play cards, spend ember, break shields, chain combos.</p>
-<p>Champion: <b id=champName>Fox of Ember</b> <span id=champPow></span></p><div class=grid id=champs></div>
-<p><button onclick=start()>▶ Start Duel (Enter)</button> <button onclick=mode()>Mode: <span id=m>Classic</span></button></p><p id=modeDesc></p></div>
-<div id=game style=display:none><div class=bar>🌙 Night Keeper HP <b id=ehp>30</b> · Shield <b id=esh>0</b> · Arena <span id=arena></span> · Deck <b id=deckn></b></div>
-<div class="row opp" id=opp></div><div class=bar>⚔️ <span id=log>Your turn — click a card</span></div>
-<div class="row" id=hand></div><div class=bar>🏮 You HP <b id=php>30</b> · Shield <b id=psh>0</b> · Ember <b id=ember>3</b>/10 · Turn <b id=turn>1</b> · Combo <b id=combo>0</b> · Score <b id=score>0</b> · Relics <b id=relics>0</b></div>
-<button onclick=endTurn()>End Turn (Space)</button></div>
-<div id=end style=display:none><h1 id=endT></h1><p id=endS></p><button onclick=location.reload()>Play Again</button></div>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LANTERN DUEL — 120 cards, 6 houses, 24 champions, 8 arenas, 5 modes</title>
+<style>
+  :root {
+    --ink: #f4ead8;
+    --dim: #c9b896;
+    --night: #141021;
+    --panel: #221838;
+    --panel-2: #2d2049;
+    --line: #4a3670;
+    --ember: #ffb347;
+    --ember-2: #ff7847;
+    --good: #7fe0a8;
+    --bad: #ff7a7a;
+    --shield: #7ac7ff;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: Georgia, "Times New Roman", serif;
+    background:
+      radial-gradient(900px 500px at 50% -10%, #3a2560 0%, transparent 60%),
+      radial-gradient(700px 420px at 85% 110%, #40204a 0%, transparent 55%),
+      var(--night);
+    color: var(--ink);
+    min-height: 100vh;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 20px 16px 48px; }
+  h1 {
+    text-align: center;
+    font-size: clamp(34px, 6vw, 58px);
+    letter-spacing: 4px;
+    margin: 18px 0 2px;
+    color: var(--ember);
+    text-shadow: 0 0 24px rgba(255, 150, 60, .45);
+  }
+  .tagline { text-align: center; color: var(--dim); margin: 0 0 18px; font-style: italic; }
+  .counts { text-align: center; color: var(--ember); letter-spacing: 2px; margin-bottom: 20px; }
+  h2 { color: var(--ember); letter-spacing: 2px; font-size: 18px; margin: 22px 0 10px; }
+  .grid { display: grid; gap: 8px; }
+  .champions { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); }
+  .modes { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+  .arenas { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+  button {
+    font-family: inherit;
+    background: var(--panel);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 10px 8px;
+    cursor: pointer;
+    text-align: center;
+    transition: transform .08s ease, border-color .08s ease, background .08s ease;
+  }
+  button:hover:not(:disabled) { border-color: var(--ember); transform: translateY(-1px); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.picked { background: var(--panel-2); border-color: var(--ember); box-shadow: 0 0 0 1px var(--ember) inset; }
+  .champ .face { font-size: 26px; display: block; }
+  .champ .who { font-weight: bold; display: block; margin-top: 2px; }
+  .champ .house, .champ .power { display: block; font-size: 12px; color: var(--dim); }
+  .mode .who { font-weight: bold; display: block; color: var(--ember); }
+  .mode .what, .arena .what { display: block; font-size: 13px; color: var(--dim); margin-top: 3px; }
+  .arena { text-align: left; padding: 10px 12px; cursor: default; }
+  .arena .who { font-weight: bold; }
+  .start-row { text-align: center; margin: 26px 0 6px; }
+  .big {
+    font-size: 22px;
+    letter-spacing: 3px;
+    padding: 14px 44px;
+    background: linear-gradient(180deg, var(--ember), var(--ember-2));
+    color: #2a1400;
+    border: none;
+    font-weight: bold;
+    border-radius: 12px;
+  }
+  .hint { text-align: center; color: var(--dim); font-size: 13px; }
+  .hidden { display: none !important; }
+  .duel-head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; }
+  .duel-head .where { color: var(--dim); font-style: italic; }
+  .fighters { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 12px; }
+  @media (max-width: 640px) { .fighters { grid-template-columns: 1fr; } }
+  .fighter {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 14px 16px;
+  }
+  .fighter .name { font-size: 22px; font-weight: bold; }
+  .fighter .sub { color: var(--dim); font-size: 13px; margin-bottom: 10px; }
+  .bar { height: 16px; background: #120b22; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .bar > div { height: 100%; transition: width .35s ease; }
+  .hp-fill { background: linear-gradient(90deg, #ff7847, #ffb347); }
+  .enemy-fill { background: linear-gradient(90deg, #8a4dff, #ff5d8f); }
+  .stats { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 10px; font-size: 15px; }
+  .stats b { color: var(--ember); }
+  .shield-num { color: var(--shield); font-weight: bold; }
+  .intent { color: var(--bad); font-size: 14px; margin-top: 6px; min-height: 18px; }
+  .table-bar {
+    display: flex; gap: 18px; flex-wrap: wrap; align-items: center;
+    margin: 16px 0 6px; font-size: 16px;
+  }
+  .table-bar b { color: var(--ember); }
+  .ember-pips { letter-spacing: 3px; color: var(--ember); font-size: 18px; }
+  .hand { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 12px; margin-top: 10px; }
+  .card {
+    text-align: left;
+    padding: 12px;
+    min-height: 168px;
+    display: flex; flex-direction: column; gap: 6px;
+    position: relative;
+  }
+  .card .cost {
+    position: absolute; top: 8px; right: 10px;
+    background: var(--ember); color: #2a1400; font-weight: bold;
+    width: 26px; height: 26px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .card .cname { font-weight: bold; font-size: 17px; padding-right: 30px; }
+  .card .chouse { font-size: 12px; letter-spacing: 2px; text-transform: uppercase; }
+  .card .nums { font-size: 15px; }
+  .card .nums b { color: var(--ember); }
+  .card .effect { color: var(--dim); font-size: 13px; font-style: italic; margin-top: auto; }
+  .card .key { font-size: 11px; color: var(--dim); }
+  .card.unaffordable { opacity: .45; }
+  .log {
+    background: #120b22;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 12px 16px;
+    margin-top: 16px;
+    height: 132px;
+    overflow-y: auto;
+    font-size: 14px;
+    line-height: 1.55;
+  }
+  .log .turn { color: var(--ember); font-weight: bold; }
+  .log .hurt { color: var(--bad); }
+  .log .heal { color: var(--good); }
+  .end-row { text-align: center; margin-top: 16px; }
+  .overlay {
+    position: fixed; inset: 0;
+    background: rgba(10, 6, 24, .88);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 10;
+  }
+  .overlay .box {
+    background: var(--panel);
+    border: 1px solid var(--ember);
+    border-radius: 18px;
+    padding: 36px 48px;
+    text-align: center;
+    max-width: 520px;
+    margin: 16px;
+  }
+  .overlay h2 { font-size: 40px; margin: 0 0 8px; letter-spacing: 3px; }
+  .overlay .final { color: var(--dim); line-height: 1.7; margin-bottom: 20px; }
+  .overlay .final b { color: var(--ember); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ============ TITLE SCREEN ============ -->
+  <section id="screen-title">
+    <h1>🏮 LANTERN DUEL</h1>
+    <p class="tagline">Duel the Night Keeper beneath a hundred lit lanterns.</p>
+    <p class="counts">120 CARDS · 6 HOUSES · 24 CHAMPIONS · 8 ARENAS · 5 MODES</p>
+
+    <h2>Choose your champion</h2>
+    <div class="grid champions" id="champion-grid" role="listbox" aria-label="Champions"></div>
+
+    <h2>Choose a mode</h2>
+    <div class="grid modes" id="mode-grid" role="listbox" aria-label="Modes"></div>
+
+    <h2>Tonight's arena is drawn from these eight</h2>
+    <div class="grid arenas" id="arena-grid"></div>
+
+    <div class="start-row">
+      <button class="big" id="btn-start">Light the Lanterns</button>
+    </div>
+    <p class="hint">Click a card or press 1–8 to play it · Space or E ends your turn · Enter starts · chain combos to raise your ember</p>
+  </section>
+
+  <!-- ============ BATTLE SCREEN ============ -->
+  <section id="screen-battle" class="hidden">
+    <div class="duel-head">
+      <h1 style="font-size:32px;margin:0;text-align:left">🏮 LANTERN DUEL</h1>
+      <span class="where" id="duel-where"></span>
+    </div>
+
+    <div class="fighters">
+      <div class="fighter" id="fighter-player">
+        <div class="name" id="player-name"></div>
+        <div class="sub" id="player-sub"></div>
+        <div class="bar"><div class="hp-fill" id="player-hp-fill"></div></div>
+        <div class="stats">
+          <span>HP <b id="player-hp"></b></span>
+          <span>🛡 <span class="shield-num" id="player-shield"></span></span>
+        </div>
+      </div>
+      <div class="fighter" id="fighter-enemy">
+        <div class="name">🌑 The Night Keeper</div>
+        <div class="sub">Keeper of the unlit streets</div>
+        <div class="bar"><div class="enemy-fill" id="enemy-hp-fill"></div></div>
+        <div class="stats">
+          <span>HP <b id="enemy-hp"></b></span>
+          <span>🛡 <span class="shield-num" id="enemy-shield"></span></span>
+        </div>
+        <div class="intent" id="enemy-intent"></div>
+      </div>
+    </div>
+
+    <div class="table-bar">
+      <span>Turn <b id="ui-turn"></b></span>
+      <span>Ember <span class="ember-pips" id="ui-ember"></span> <b id="ui-ember-num"></b></span>
+      <span>Combo <b id="ui-combo"></b></span>
+      <span>Score <b id="ui-score"></b></span>
+      <span>Relics <b id="ui-relics"></b></span>
+      <span>Deck <b id="ui-deck"></b></span>
+    </div>
+
+    <div class="hand" id="hand"></div>
+
+    <div class="end-row">
+      <button class="big" id="btn-end" style="font-size:18px;padding:11px 34px">End Turn (Space)</button>
+    </div>
+
+    <div class="log" id="log" aria-live="polite"></div>
+  </section>
+</div>
+
+<!-- ============ RESULT OVERLAY ============ -->
+<div class="overlay hidden" id="overlay">
+  <div class="box">
+    <h2 id="overlay-title"></h2>
+    <div class="final" id="overlay-final"></div>
+    <button class="big" id="btn-again">Duel Again (Enter)</button>
+  </div>
+</div>
+
 <script>
-const houses=[["Ember","🔥"],["Tide","🌊"],["Thorn","🌿"],["Storm","⚡"],["Moon","🌙"],["Stone","🪨"]];
-const names=["Fox","Crane","Tiger","Turtle","Dragon","Phoenix","Wolf","Deer","Snake","Bear","Owl","Carp","Horse","Cat","Frog","Bee","Moth","Hare","Boar","Crow","Lynx","Seal","Bat","Elk"];
-const powers=["+1 damage","Heal 1/turn","Shield 2/turn","+1 ember","Draw +1","Block +2"];
-const champions=names.map((n,i)=>({name:n+" of "+houses[i%6][0],house:i%6,power:powers[i%6]}));
-const arenas=[["Lantern Market","Ember +1"],["Moon Bridge","Heal 1/turn"],["Tea Garden","Shield 2/turn"],["Storm Pier","Damage +1"],["Thorn Maze","Enemy -2"],["Stone Court","Block +2"],["River Steps","Draw +1"],["Star Roof","Score x2"]];
-const modes=[["Classic","Standard duel, 30 HP"],["Blitz","20 HP, ember +2, fast"],["Relic Hunt","Win relics every 3 combo"],["Champion Draft","Champion power doubled"],["Endless Night","Keeper heals, chase score"]];
-let deck=[],hand=[],opp=[],php=30,ehp=30,esh=0,psh=0,ember=3,turn=1,combo=0,score=0,relics=0,mi=0,ci=0,ai=0;
-function buildDeck(){deck=[];for(let h=0;h<6;h++)for(let i=0;i<20;i++)deck.push({house:houses[h],name:names[(h*4+i)%24]+" "+houses[h][0],cost:1+(i%5),atk:1+((i*3+h)%9),hp:1+((i*2+h)%8),txt:["Strike","Shield +3","Heal 2","Draw 1","Combo +1"][i%5]});return deck}
-buildDeck();
-const $=id=>document.getElementById(id);
-function renderChamps(){$('champs').innerHTML=champions.map((c,i)=>`<span class="chip ${i==ci?'sel':''}" onclick="ci=${i};renderChamps()">${houses[c.house][1]} ${c.name}</span>`).join('');$('champName').textContent=champions[ci].name;$('champPow').textContent='('+champions[ci].power+')';$('modeDesc').textContent=modes[mi][1]}
-renderChamps();
-function draw1(){if(!deck.length){buildDeck();shuffle(deck);log('Deck reshuffled')}return deck.pop()}
-function shuffle(a){for(let i=a.length-1;i>0;i--){let j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
-function mode(){mi=(mi+1)%5;$('m').textContent=modes[mi][0];renderChamps()}
-function start(){$('title').style.display='none';$('game').style.display='block';buildDeck();shuffle(deck);php=ehp=(mi==1?20:30);ember=mi==1?5:3;esh=psh=combo=score=relics=0;turn=1;hand=deck.splice(0,5);opp=deck.splice(0,3);ai=Math.random()*8|0;$('arena').textContent=arenas[ai][0]+' ('+arenas[ai][1]+')';log(champions[ci].name+' enters '+arenas[ai][0]);render()}
-function cardHTML(c,fn,dim){return `<div class="card ${dim?'dim':''}" onclick="${fn}"><span class=cost>${c.cost}</span><div style=font-size:34px>${c.house[1]}</div><b>${c.name}</b><div class=atk>⚔${c.atk}</div><div class=hp>♥${c.hp}</div><small>${c.txt}</small></div>`}
-function render(){$('hand').innerHTML=hand.map((c,i)=>cardHTML(c,`play(${i})`,c.cost>ember)).join('');$('opp').innerHTML=opp.map(c=>cardHTML(c,'',0)).join('');
-for(let [id,v] of [['php',php],['ehp',ehp],['esh',esh],['psh',psh],['ember',ember],['turn',turn],['combo',combo],['score',score],['relics',relics],['deckn',deck.length]])$(id).textContent=v;
-if(ehp<=0)finish(true);else if(php<=0)finish(false)}
-function powMul(){return mi==3?2:1}
-function play(i){let c=hand[i];if(!c)return;if(c.cost>ember){log('Not enough ember');return}ember-=c.cost;hand.splice(i,1);combo++;
-let dmg=c.atk+(combo>=3?2:0)+(champions[ci].power=='+1 damage'?powMul():0)+(ai==3?1:0);
-if(c.txt=='Shield +3')psh+=3; if(c.txt=='Combo +1'){combo++;dmg+=2}
-let blocked=Math.min(esh,dmg);esh-=blocked;ehp-=dmg-blocked;score+=(dmg*10+combo*5)*(ai==7?2:1);
-if(c.txt=='Heal 2')php=Math.min(mi==1?20:30,php+2);if(c.txt=='Draw 1')hand.push(draw1());
-if(mi==2&&combo%3==0){relics++;score+=100;log('Relic won! '+c.name+' hits '+dmg)}else log(`${c.name} hits ${dmg}${blocked?' ('+blocked+' blocked)':''}`);
-render()}
-function log(s){$('log').textContent=s}
-function endTurn(){if($('game').style.display=='none')return;
-let raw=opp.reduce((s,c)=>s+c.atk,0);let dmg=Math.max(0,raw-2-(ai==4?2:0)-(champions[ci].power=='Block +2'?2*powMul():0)-(ai==5?2:0));
-let blocked=Math.min(psh,dmg);psh-=blocked;php-=dmg-blocked;esh+=2;turn++;combo=0;
-ember=Math.min(10,2+turn+(mi==1?2:0)+(champions[ci].power=='+1 ember'?powMul():0)+(ai==0?1:0));
-php=Math.min(mi==1?20:30,php+(champions[ci].power=='Heal 1/turn'?powMul():0)+(ai==1?1:0));
-psh+=(champions[ci].power=='Shield 2/turn'?2*powMul():0)+(ai==2?2:0);
-if(mi==4&&ehp>0)ehp=Math.min(30,ehp+3);
-let draw=5+(champions[ci].power=='Draw +1'?powMul():0)+(ai==6?1:0);
-while(hand.length<draw)hand.push(draw1());opp=[draw1(),draw1(),draw1()];
-log(`Night Keeper strikes ${dmg-blocked}`);render()}
-function finish(w){$('game').style.display='none';$('end').style.display='block';$('endT').textContent=w?'🏆 VICTORY — Lantern Lit!':'🌑 DEFEAT — Lantern Out';$('endS').textContent=`Score ${score} · Turns ${turn} · Mode ${modes[mi][0]} · Champion ${champions[ci].name} · Arena ${arenas[ai][0]} · Relics ${relics}`}
-addEventListener('keydown',e=>{if(e.key=='Enter'&&$('title').style.display!='none')start();if(e.code=='Space'){e.preventDefault();endTurn()}let n=+e.key;if(n>=1&&n<=hand.length)play(n-1)});
+"use strict";
+
+/* ================================================================
+   LANTERN DUEL — an original offline card battler.
+   120 cards (6 houses x 20), 24 champions, 8 arenas, 5 modes.
+   Everything is generated in code; no network requests, no assets.
+   ================================================================ */
+
+/* ---------- deterministic RNG so a seed always deals the same deck ---------- */
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function shuffle(list, rand) {
+  const out = list.slice();
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    const tmp = out[i]; out[i] = out[j]; out[j] = tmp;
+  }
+  return out;
+}
+
+/* ---------- the six houses ---------- */
+const HOUSES = [
+  { id: "ember", name: "Ember", color: "#ff9a47", glyph: "🔥",
+    first: ["Cinder", "Kindled", "Ashen", "Smouldering", "Blazing"],
+    second: ["Foxfire", "Coal", "Spark", "Hearth", "Flare"] },
+  { id: "tide", name: "Tide", color: "#4db8ff", glyph: "🌊",
+    first: ["Moonlit", "Salt", "Drifting", "Silent", "Foaming"],
+    second: ["Current", "Pearl", "Harbour", "Eddy", "Lanternfish"] },
+  { id: "thorn", name: "Thorn", color: "#7fe0a8", glyph: "🌿",
+    first: ["Briar", "Verdant", "Twisted", "Blooming", "Hidden"],
+    second: ["Thorn", "Vine", "Root", "Petal", "Hedge"] },
+  { id: "storm", name: "Storm", color: "#c792ff", glyph: "⚡",
+    first: ["Thunder", "Howling", "Electric", "Restless", "Skybound"],
+    second: ["Bolt", "Gale", "Anvil", "Drum", "Wing"] },
+  { id: "moon", name: "Moon", color: "#e8e4ff", glyph: "🌙",
+    first: ["Pale", "Dreaming", "Silver", "Veiled", "Quiet"],
+    second: ["Crescent", "Mirror", "Moth", "Veil", "Halo"] },
+  { id: "stone", name: "Stone", color: "#d8b98a", glyph: "🪨",
+    first: ["Granite", "Patient", "Carved", "Ancient", "Steady"],
+    second: ["Gate", "Bell", "Wall", "Step", "Seal"] },
+];
+
+/* Five card effects, one per card, cycling through each house. */
+const EFFECTS = [
+  { id: "strike", label: "Strike — +2 damage" },
+  { id: "shield", label: "Ward — gain 3 shield" },
+  { id: "heal",   label: "Mend — heal 2 HP" },
+  { id: "draw",   label: "Insight — draw 1 card" },
+  { id: "combo",  label: "Flourish — +1 combo" },
+];
+
+/* Build the full 120-card deck: 6 houses, 20 cards each.
+   Cost climbs 1..5 across each house; attack and ward value scale with cost. */
+function buildDeck(seed) {
+  const rand = mulberry32(seed);
+  const deck = [];
+  for (const house of HOUSES) {
+    for (let i = 0; i < 20; i++) {
+      const cost = 1 + (i % 5);
+      const tier = Math.floor(i / 5);
+      const effect = EFFECTS[(i + tier) % EFFECTS.length];
+      deck.push({
+        id: house.id + "-" + i,
+        name: house.first[i % 5] + " " + house.second[Math.floor(i / 5) % 5],
+        house: house.name,
+        houseId: house.id,
+        color: house.color,
+        glyph: house.glyph,
+        cost: cost,
+        attack: cost + tier + (effect.id === "strike" ? 1 : 0),
+        ward: tier + (cost > 3 ? 1 : 0),
+        effect: effect.id,
+        effectLabel: effect.label,
+      });
+    }
+  }
+  return shuffle(deck, rand);
+}
+
+/* ---------- 24 champions, four per house ---------- */
+const PASSIVES = [
+  { id: "damage", label: "+1 damage",     apply: (g, n) => { g.bonusDamage += n; } },
+  { id: "heal",   label: "Heal 1/turn",   apply: (g, n) => { g.healPerTurn += n; } },
+  { id: "shield", label: "Shield 2/turn", apply: (g, n) => { g.shieldPerTurn += 2 * n; } },
+  { id: "ember",  label: "+1 ember",      apply: (g, n) => { g.bonusEmber += n; } },
+  { id: "draw",   label: "Draw +1",       apply: (g, n) => { g.bonusDraw += n; } },
+  { id: "block",  label: "Block +2",      apply: (g, n) => { g.block += 2 * n; } },
+];
+const CHAMPION_NAMES = [
+  ["🦊", "Fox"], ["🦢", "Crane"], ["🐯", "Tiger"], ["🦌", "Elk"],
+  ["🐺", "Wolf"], ["🦉", "Owl"], ["🐍", "Serpent"], ["🐢", "Tortoise"],
+  ["🐰", "Hare"], ["🦋", "Moth"], ["🐝", "Bee"], ["🦔", "Hedgehog"],
+  ["🦅", "Eagle"], ["🐴", "Horse"], ["🦁", "Lion"], ["🐻", "Bear"],
+  ["🦇", "Bat"], ["🐈", "Cat"], ["🦩", "Flamingo"], ["🐸", "Frog"],
+  ["🦦", "Otter"], ["🐗", "Boar"], ["🦚", "Peacock"], ["🐉", "Dragon"],
+];
+const CHAMPIONS = CHAMPION_NAMES.map(([face, name], i) => {
+  const house = HOUSES[Math.floor(i / 4)];
+  const passive = PASSIVES[i % PASSIVES.length];
+  return { face, name, house: house.name, houseId: house.id, color: house.color, passive };
+});
+
+/* ---------- 8 arenas ---------- */
+const ARENAS = [
+  { name: "Lantern Market", bonus: "Ember +1",      apply: (g) => { g.bonusEmber += 1; } },
+  { name: "Moon Bridge",    bonus: "Heal 1/turn",   apply: (g) => { g.healPerTurn += 1; } },
+  { name: "Tea Garden",     bonus: "Shield 2/turn", apply: (g) => { g.shieldPerTurn += 2; } },
+  { name: "Storm Pier",     bonus: "Damage +1",     apply: (g) => { g.bonusDamage += 1; } },
+  { name: "Thorn Maze",     bonus: "Enemy −2",      apply: (g) => { g.enemyWeaken += 2; } },
+  { name: "Stone Court",    bonus: "Block +2",      apply: (g) => { g.block += 2; } },
+  { name: "River Steps",    bonus: "Draw +1",       apply: (g) => { g.bonusDraw += 1; } },
+  { name: "Star Roof",      bonus: "Score ×2",      apply: (g) => { g.scoreMult *= 2; } },
+];
+
+/* ---------- 5 modes ---------- */
+const MODES = [
+  { id: "classic", name: "Classic",        what: "30 HP, the honest duel",           playerHp: 30, enemyHp: 54, ember: 0 },
+  { id: "blitz",   name: "Blitz",          what: "20 HP, +2 ember, fast and fair",   playerHp: 20, enemyHp: 44, ember: 2 },
+  { id: "relic",   name: "Relic Hunt",     what: "Win a relic every 3 combo",       playerHp: 30, enemyHp: 60, ember: 0 },
+  { id: "draft",   name: "Champion Draft", what: "Champion power doubled",           playerHp: 30, enemyHp: 60, ember: 0 },
+  { id: "endless", name: "Endless Night",  what: "The Keeper heals — chase a score", playerHp: 30, enemyHp: 999, ember: 0 },
+];
+
+/* Rarity is read off a card's cost: the dearest cards glow gold. */
+function rarityOf(card) {
+  if (card.cost >= 5) return { label: "\u2605 Rare", color: "#ffd76a" };
+  if (card.cost >= 3) return { label: "\u25c6 Fine", color: "#9fd8ff" };
+  return { label: "\u00b7 Common", color: "#c9b896" };
+}
+
+/* ================================================================
+   Game state and rules (pure logic, no DOM — unit-testable)
+   ================================================================ */
+function newGame(champion, mode, arena, seed) {
+  const g = {
+    champion, mode, arena,
+    turn: 0,
+    playerHp: mode.playerHp, playerMaxHp: mode.playerHp, playerShield: 0,
+    enemyHp: mode.enemyHp, enemyMaxHp: mode.enemyHp, enemyShield: 0,
+    ember: 0, maxEmber: 3,
+    combo: 0, bestCombo: 0, score: 0, relics: 0,
+    deck: buildDeck(seed), discard: [], hand: [],
+    bonusDamage: 0, healPerTurn: 0, shieldPerTurn: 0,
+    bonusEmber: mode.ember, bonusDraw: 0, block: 0,
+    enemyWeaken: 0, scoreMult: 1,
+    enemyIntent: 0, over: false, won: false,
+    log: [],
+  };
+  champion.passive.apply(g, mode.id === "draft" ? 2 : 1);
+  arena.apply(g);
+  return g;
+}
+
+function drawCards(g, n) {
+  for (let i = 0; i < n; i++) {
+    if (g.deck.length === 0) {
+      if (g.discard.length === 0) return;
+      g.deck = shuffle(g.discard, mulberry32(g.turn * 7919 + g.score + 13));
+      g.discard = [];
+      g.log.push("The discard pile is shuffled back into the deck.");
+    }
+    if (g.hand.length >= 8) return;
+    g.hand.push(g.deck.pop());
+  }
+}
+
+function startTurn(g) {
+  g.turn += 1;
+  g.maxEmber = Math.min(10, 3 + Math.floor((g.turn - 1) / 2) + g.bonusEmber);
+  g.ember = g.maxEmber;
+  g.combo = 0;
+  g.lastHouse = null;
+  g.playerShield = Math.floor(g.playerShield / 2); // wards fade overnight
+  if (g.healPerTurn > 0 && g.playerHp > 0) {
+    const healed = Math.min(g.healPerTurn, g.playerMaxHp - g.playerHp);
+    g.playerHp += healed;
+    if (healed > 0) g.log.push({ cls: "heal", text: "Lantern light mends you for " + healed + "." });
+  }
+  if (g.shieldPerTurn > 0) {
+    g.playerShield += g.shieldPerTurn;
+    g.log.push("Your ward renews: +" + g.shieldPerTurn + " shield.");
+  }
+  const refill = Math.max(0, 5 - g.hand.length);
+  drawCards(g, refill + g.bonusDraw);
+  g.enemyIntent = Math.max(1, 4 + g.turn - g.enemyWeaken);
+  g.log.push({ cls: "turn", text: "— Turn " + g.turn + " —" });
+}
+
+function damageEnemy(g, amount) {
+  const absorbed = Math.min(g.enemyShield, amount);
+  g.enemyShield -= absorbed;
+  const through = amount - absorbed;
+  g.enemyHp -= through;
+  return through;
+}
+function damagePlayer(g, amount) {
+  const reduced = Math.max(0, amount - g.block);
+  const absorbed = Math.min(g.playerShield, reduced);
+  g.playerShield -= absorbed;
+  const through = reduced - absorbed;
+  g.playerHp -= through;
+  return through;
+}
+
+function playCard(g, index) {
+  if (g.over) return { ok: false, why: "over" };
+  const card = g.hand[index];
+  if (!card) return { ok: false, why: "no-card" };
+  if (card.cost > g.ember) return { ok: false, why: "ember" };
+  g.hand.splice(index, 1);
+  g.discard.push(card);
+  g.ember -= card.cost;
+  g.combo += 1;
+  g.bestCombo = Math.max(g.bestCombo, g.combo);
+
+  const synergy = g.lastHouse === card.houseId ? 2 : 0; // same house twice: +2
+  g.lastHouse = card.houseId;
+  let damage = card.attack + g.bonusDamage + Math.floor(g.combo / 3) + synergy;
+  if (card.effect === "strike") damage += 2;
+  const through = damageEnemy(g, damage);
+  g.playerShield += card.ward;
+  let note = "";
+  if (synergy) note += " House synergy +2.";
+  if (card.effect === "shield") { g.playerShield += 3; note = " +3 shield."; }
+  if (card.effect === "heal") {
+    const healed = Math.min(2, g.playerMaxHp - g.playerHp);
+    g.playerHp += healed; note = " Healed " + healed + ".";
+  }
+  if (card.effect === "draw") { drawCards(g, 1); note = " Drew a card."; }
+  if (card.effect === "combo") {
+    g.combo += 1;
+    g.bestCombo = Math.max(g.bestCombo, g.combo);
+    note = " Combo blooms.";
+  }
+
+  const gained = (damage * 10 + g.combo * 5) * g.scoreMult;
+  g.score += gained;
+  g.log.push(card.glyph + " " + card.name + " hits for " + through +
+             " (+" + card.ward + " shield, combo ×" + g.combo + ")." + note);
+
+  if (g.mode.id === "relic" && g.combo > 0 && g.combo % 3 === 0) {
+    g.relics += 1;
+    g.score += 100 * g.scoreMult;
+    g.playerShield += 4;
+    g.log.push("🏺 A relic is won! (" + g.relics + " total, +4 shield)");
+  }
+  if (g.enemyHp <= 0 && g.mode.id !== "endless") {
+    g.over = true; g.won = true;
+    g.score += g.playerHp * 20 * g.scoreMult;
+    g.log.push({ cls: "turn", text: "The Night Keeper's lantern goes out. Victory!" });
+  }
+  return { ok: true, damage: through };
+}
+
+function endTurn(g) {
+  if (g.over) return;
+  const hit = damagePlayer(g, g.enemyIntent);
+  g.log.push({ cls: "hurt", text: "🌑 The Night Keeper strikes for " + hit + "." });
+  if (g.turn % 3 === 0) {
+    g.enemyShield += 4;
+    g.log.push("The Keeper raises a veil of dark: +4 shield.");
+  }
+  if (g.mode.id === "endless") {
+    g.enemyHp = Math.min(g.enemyMaxHp, g.enemyHp + 6);
+    g.log.push("Endless night: the Keeper rekindles +6 HP.");
+  }
+  if (g.playerHp <= 0) {
+    g.over = true; g.won = false;
+    g.log.push({ cls: "turn", text: "Your lantern gutters and dies…" });
+    return;
+  }
+  startTurn(g);
+}
+
+/* Headless simulation used by the self-test: greedy bot plays a full game. */
+function simulate(championIdx, modeIdx, arenaIdx, seed) {
+  const g = newGame(CHAMPIONS[championIdx], MODES[modeIdx], ARENAS[arenaIdx], seed);
+  startTurn(g);
+  let guard = 0;
+  while (!g.over && guard++ < 200) {
+    let played = true;
+    while (played && !g.over) {
+      played = false;
+      let best = -1;
+      for (let i = 0; i < g.hand.length; i++) {
+        if (g.hand[i].cost <= g.ember && (best < 0 || g.hand[i].cost > g.hand[best].cost)) best = i;
+      }
+      if (best >= 0) { playCard(g, best); played = true; }
+    }
+    if (!g.over) endTurn(g);
+  }
+  return g;
+}
+
+/* ================================================================
+   Browser UI (skipped when there is no DOM, e.g. node self-test)
+   ================================================================ */
+const LanternDuel = { HOUSES, EFFECTS, CHAMPIONS, ARENAS, MODES, buildDeck, rarityOf, newGame, startTurn, playCard, endTurn, simulate };
+if (typeof globalThis !== "undefined") globalThis.LanternDuel = LanternDuel;
+
+if (typeof document !== "undefined") {
+  const $ = (id) => document.getElementById(id);
+  let pickedChampion = 0;
+  let pickedMode = 0;
+  let game = null;
+
+  function renderTitle() {
+    const cg = $("champion-grid");
+    cg.innerHTML = "";
+    CHAMPIONS.forEach((c, i) => {
+      const b = document.createElement("button");
+      b.className = "champ" + (i === pickedChampion ? " picked" : "");
+      b.innerHTML = '<span class="face">' + c.face + '</span>' +
+        '<span class="who">' + c.name + '</span>' +
+        '<span class="house" style="color:' + c.color + '">' + c.house + '</span>' +
+        '<span class="power">' + c.passive.label + '</span>';
+      b.onclick = () => { pickedChampion = i; renderTitle(); };
+      cg.appendChild(b);
+    });
+    const mg = $("mode-grid");
+    mg.innerHTML = "";
+    MODES.forEach((m, i) => {
+      const b = document.createElement("button");
+      b.className = "mode" + (i === pickedMode ? " picked" : "");
+      b.innerHTML = '<span class="who">' + m.name + '</span><span class="what">' + m.what + '</span>';
+      b.onclick = () => { pickedMode = i; renderTitle(); };
+      mg.appendChild(b);
+    });
+    const ag = $("arena-grid");
+    ag.innerHTML = "";
+    ARENAS.forEach((a) => {
+      const d = document.createElement("button");
+      d.className = "arena";
+      d.disabled = true;
+      d.innerHTML = '<span class="who">🏮 ' + a.name + '</span><span class="what">' + a.bonus + '</span>';
+      ag.appendChild(d);
+    });
+  }
+
+  function logLine(entry) {
+    const div = document.createElement("div");
+    if (typeof entry === "string") div.textContent = entry;
+    else { div.className = entry.cls || ""; div.textContent = entry.text; }
+    return div;
+  }
+
+  function render() {
+    const g = game;
+    $("duel-where").textContent = g.mode.name + " · " + g.arena.name + " (" + g.arena.bonus + ")";
+    $("player-name").textContent = g.champion.face + " " + g.champion.name;
+    $("player-sub").textContent = g.champion.house + " champion · " + g.champion.passive.label;
+    $("player-hp").textContent = Math.max(0, g.playerHp) + " / " + g.playerMaxHp;
+    $("player-shield").textContent = g.playerShield;
+    $("player-hp-fill").style.width = Math.max(0, g.playerHp / g.playerMaxHp * 100) + "%";
+    $("enemy-hp").textContent = Math.max(0, g.enemyHp) + (g.mode.id === "endless" ? "" : " / " + g.enemyMaxHp);
+    $("enemy-shield").textContent = g.enemyShield;
+    $("enemy-hp-fill").style.width = Math.max(0, Math.min(100, g.enemyHp / Math.min(g.enemyMaxHp, 60) * 100)) + "%";
+    $("enemy-intent").textContent = g.over ? "" : "Intent: strike for " + g.enemyIntent + " at end of turn";
+    $("ui-turn").textContent = g.turn;
+    $("ui-ember").textContent = "●".repeat(g.ember) + "○".repeat(Math.max(0, g.maxEmber - g.ember));
+    $("ui-ember-num").textContent = g.ember + "/" + g.maxEmber;
+    $("ui-combo").textContent = "×" + g.combo;
+    $("ui-score").textContent = g.score;
+    $("ui-relics").textContent = g.relics;
+    $("ui-deck").textContent = g.deck.length;
+
+    const hand = $("hand");
+    hand.innerHTML = "";
+    g.hand.forEach((card, i) => {
+      const b = document.createElement("button");
+      b.className = "card" + (card.cost > g.ember ? " unaffordable" : "");
+      b.disabled = card.cost > g.ember || g.over;
+      b.innerHTML =
+        '<span class="cost">' + card.cost + '</span>' +
+        '<span class="cname">' + card.glyph + " " + card.name + '</span>' +
+        '<span class="chouse" style="color:' + card.color + '">' + card.house + '</span>' +
+        '<span class="nums">⚔ <b>' + card.attack + '</b> &nbsp; 🛡 <b>' + card.ward + '</b></span>' +
+        '<span class="effect">' + card.effectLabel + '</span>' +
+        '<span class="key" style="color:' + rarityOf(card).color + '">' + rarityOf(card).label + '</span>' +
+        '<span class="key">press ' + (i + 1) + '</span>';
+      b.onclick = () => { playCard(g, i); afterAction(); };
+      hand.appendChild(b);
+    });
+
+    const log = $("log");
+    log.innerHTML = "";
+    g.log.slice(-40).forEach((entry) => log.appendChild(logLine(entry)));
+    log.scrollTop = log.scrollHeight;
+    $("btn-end").disabled = g.over;
+  }
+
+  function afterAction() {
+    render();
+    if (game.over) showResult();
+  }
+
+  function showResult() {
+    const g = game;
+    $("overlay-title").textContent = g.won ? "🏆 VICTORY" : "🌑 DEFEAT";
+    $("overlay-final").innerHTML =
+      "Final score <b>" + g.score + "</b><br>" +
+      "Turns <b>" + g.turn + "</b> · Best combo <b>×" + g.bestCombo + "</b> · Relics <b>" + g.relics + "</b><br>" +
+      g.champion.face + " " + g.champion.name + " · " + g.mode.name + " · " + g.arena.name;
+    $("overlay").classList.remove("hidden");
+  }
+
+  function startDuel() {
+    const arena = ARENAS[Math.floor(Math.random() * ARENAS.length)];
+    const seed = Math.floor(Math.random() * 1e9);
+    game = newGame(CHAMPIONS[pickedChampion], MODES[pickedMode], arena, seed);
+    game.log.push("🏮 Tonight you duel at " + arena.name + " (" + arena.bonus + ").");
+    startTurn(game);
+    $("screen-title").classList.add("hidden");
+    $("screen-battle").classList.remove("hidden");
+    $("overlay").classList.add("hidden");
+    render();
+  }
+
+  $("btn-start").onclick = startDuel;
+  $("btn-again").onclick = () => {
+    $("overlay").classList.add("hidden");
+    $("screen-battle").classList.add("hidden");
+    $("screen-title").classList.remove("hidden");
+    renderTitle();
+  };
+  $("btn-end").onclick = () => { if (game && !game.over) { endTurn(game); afterAction(); } };
+
+  document.addEventListener("keydown", (ev) => {
+    const onTitle = !$("screen-title").classList.contains("hidden");
+    const onOverlay = !$("overlay").classList.contains("hidden");
+    if (ev.key === "Enter" && onTitle) { startDuel(); return; }
+    if (ev.key === "Enter" && onOverlay) { $("btn-again").click(); return; }
+    if (!game || game.over) return;
+    if (ev.key === " " || ev.key === "e" || ev.key === "E") { ev.preventDefault(); endTurn(game); afterAction(); return; }
+    const n = parseInt(ev.key, 10);
+    if (n >= 1 && n <= 8 && game.hand[n - 1]) { playCard(game, n - 1); afterAction(); }
+  });
+
+  renderTitle();
+}
 </script>
+</body>
+</html>
