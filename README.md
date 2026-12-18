@@ -37,3 +37,5 @@ Click a card (or press `1`–`5`) to play it, `Space` ends your turn,
 2. Mid-duel: hand of real deck cards, combo log, shields and ember visible.
 3. Victory screen with final score.
 4. Defeat screen after an Endless Night run (score, turns, mode, champion, arena, relics).
+
+![make.fun](https://make.fun/badge/best-card-game-20261218-0000.svg) ![rank](https://make.fun/badge/best-card-game-20261218-0000/wm5988/lantern-duel/rank.svg) ![reward](https://make.fun/badge/best-card-game-20261218-0000/wm5988/lantern-duel/reward.svg)
